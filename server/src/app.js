@@ -6,6 +6,7 @@ import strategyRoutes from './routes/strategies.routes.js'
 import pairsRoutes from './routes/pairs.routes.js'
 import tradesRoute from './routes/trades.routes.js'
 import dashboardRoutes from './routes/dashboard.routes.js'
+import notesRoutes from './routes/notes.routes.js'
 
 const app = express()
 
@@ -16,6 +17,7 @@ app.use('/strategies', strategyRoutes)
 app.use('/pairs', pairsRoutes)
 app.use('/trades', tradesRoute)
 app.use('/dashboard', dashboardRoutes)
+app.use('/notes', notesRoutes)
 
 app.get('/health', (req, res)=>{res.status(200).json({status: "ok"})})
 
