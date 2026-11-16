@@ -1,29 +1,38 @@
 import jwt from "jsonwebtoken";
+import pool from "../config/db.js";
 import { ApiError } from "../utils/ApiError.js";
 
-export function authMiddleware(req, res, next) {
-  // 1. Read the Authorization header: "Bearer <token>"
-  const header = req.headers.authorization;
-
-  // 2. Missing, or wrong format: reject
-  if (!header || !header.startsWith("Bearer ")) {
-    throw new ApiError(401, "Not authenticated");
-  }
-
-  // 3. Take the token part (after "Bearer ")
-  const token = header.split(" ")[1];
-
+export async function authMiddleware(req, res, next) {
   try {
-    // 4. Verify signature and expiry. Returns the payload, or throws.
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const header = req.headers.authorization;
 
-    // 5. Remember who is calling, for the controllers after us
+    if (!header || !header.startsWith("Bearer ")) {
+      throw new ApiError(401, "Not authenticated");
+    }
+
+    const token = header.split(" ")[1];
+
+    let decoded;
+    try {
+      decoded = jwt.verify(token, process.env.JWT_SECRET);
+    } catch (err) {
+      throw new ApiError(401, "Not authenticated");
+    }
+
+    const result = await pool.query(
+      `SELECT token_version FROM users WHERE id = $1`,
+      [decoded.id]
+    );
+
+    const row = result.rows[0];
+
+    if (!row || row.token_version !== decoded.tv) {
+      throw new ApiError(401, "Not authenticated");
+    }
+
     req.user = { id: decoded.id };
-
-    // 6. Go on to the next function (the controller)
     next();
   } catch (err) {
-    // Bad signature, expired, or garbage token
-    throw new ApiError(401, "Not authenticated");
+    next(err);
   }
 }

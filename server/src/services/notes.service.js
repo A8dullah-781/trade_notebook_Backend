@@ -9,7 +9,9 @@ export async function saveNote(userId, date, didToday, shouldDoNext) {
      ON CONFLICT (user_id, note_date)
      DO UPDATE SET did_today = EXCLUDED.did_today,
                    should_do_next = EXCLUDED.should_do_next
-     RETURNING note_date, did_today, should_do_next`,
+     RETURNING to_char(note_date, 'YYYY-MM-DD') AS note_date,
+               did_today,
+               should_do_next`,
     [userId, date, didToday, shouldDoNext],
   );
 

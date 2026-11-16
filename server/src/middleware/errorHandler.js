@@ -5,7 +5,7 @@ import multer from "multer";
 
 export function errorHandler(err, req, res, next) {
   //agar humne is error ko throw kiya hai to uska status code or message send krdo
-    if (err instanceof ApiError) {
+  if (err instanceof ApiError) {
     return res.status(err.statusCode).json({
       success: false,
       message: err.message,
@@ -14,10 +14,18 @@ export function errorHandler(err, req, res, next) {
   }
 
   // multer ka apna error hai (ApiError nahi), isliye alag se check karte hai
-  if (err instanceof multer.MulterError && err.code === "LIMIT_FILE_SIZE") {
+  if (err instanceof multer.MulterError) {
+    let message = "Upload failed";
+
+    if (err.code === "LIMIT_FILE_SIZE") {
+      message = "Image must be 5 MB or smaller";
+    } else if (err.code === "LIMIT_UNEXPECTED_FILE") {
+      message = "Unexpected file field. Check the field name.";
+    }
+
     return res.status(400).json({
       success: false,
-      message: "Image must be 5 MB or smaller",
+      message,
     });
   }
 

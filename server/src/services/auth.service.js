@@ -60,7 +60,7 @@ export async function signupUser({ name, email, password, timezone }) {
 
 export async function loginUser({ email, password }) {
   const result = await pool.query(
-    `SELECT id, name, email, password_hash FROM users WHERE lower(email) = $1`,
+    `SELECT id, name, email, password_hash, token_version FROM users WHERE lower(email) = $1`,
     [email],
   );
 
@@ -74,7 +74,7 @@ export async function loginUser({ email, password }) {
     throw new ApiError(401, "Invalid email or password");
   }
 
-  const token = jwt.sign({ id: user.id }, process.env.JWT_SECRET, {
+  const token = jwt.sign({ id: user.id, tv: user.token_version }, process.env.JWT_SECRET, {
     expiresIn: "7d",
   });
 

@@ -6,6 +6,7 @@ import {
   resetPassword,
   changeTheEmail,
   removeAvatar,
+deleteAccount,
 } from "../services/me.service.js";
 import bcrypt from "bcrypt";
 import { asyncHandler } from "../utils/asyncHandler.js";
@@ -66,9 +67,9 @@ export const changePass = asyncHandler(async (req, res) => {
     throw new ApiError(400, "New password must be different");
   }
 
-  await changePassword(req.user.id, currentPassword, newPassword);
+   const { token } = await changePassword(req.user.id, currentPassword, newPassword);
 
-  new ApiResponse(200, null, "Password updated").send(res);
+  return new ApiResponse(200, { token }, "Password updated").send(res);
 });
 
 //request a password reset link to be sent
@@ -146,4 +147,16 @@ export const rAvatar = asyncHandler(async (req, res) => {
   const user = await removeAvatar(id);
 
   new ApiResponse(200, user, "Avatar removed").send(res);
+});
+
+export const dAccount = asyncHandler(async (req, res) => {
+  const { password } = req.body;
+
+  if (typeof password !== "string" || password === "") {
+    throw new ApiError(400, "Password is required");
+  }
+
+  await deleteAccount(req.user.id, password);
+
+  return new ApiResponse(200, null, "Account deleted").send(res);
 });

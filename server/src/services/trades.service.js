@@ -7,7 +7,6 @@ import { uploadImage, deleteImage } from "./image.service.js";
 const UNVERIFIED_TRADE_LIMIT = 20;
 
 export async function addTrade(userId, data) {
-  // 1. Unpack the fields the controller sent
   const {
     pair,
     direction,
@@ -23,39 +22,41 @@ export async function addTrade(userId, data) {
     notes,
   } = data;
 
-    // Unverified users can log only a limited number of trades
-  const userResult = await pool.query(
-    `SELECT email_verified FROM users WHERE id = $1`,
-    [userId]
-  );
+  const pnl = getSignedPnl(direction, entry_price, exit_price, amount);
 
-  const user = userResult.rows[0];
+  const client = await pool.connect();
 
-  if (!user) {
-    throw new ApiError(404, "User not found");
-  }
+  try {
+    await client.query("BEGIN");
 
-  if (!user.email_verified) {
-    const countResult = await pool.query(
-      `SELECT COUNT(*)::int AS count FROM trades WHERE user_id = $1`,
+    // Lock this user's row: a second request waits here until we COMMIT
+    const userResult = await client.query(
+      `SELECT email_verified FROM users WHERE id = $1 FOR UPDATE`,
       [userId]
     );
 
-    if (countResult.rows[0].count >= UNVERIFIED_TRADE_LIMIT) {
-      throw new ApiError(
-        403,
-        "Verify your email to log more trades",
-        "EMAIL_NOT_VERIFIED"
-      );
+    const user = userResult.rows[0];
+
+    if (!user) {
+      throw new ApiError(404, "User not found");
     }
-  }
 
-  // 2. Signed amount: +amount for a win, -amount for a loss, 0 for breakeven
-  //    (argument order must match the function: direction first)
-  const pnl = getSignedPnl(direction, entry_price, exit_price, amount);
+    if (!user.email_verified) {
+      const countResult = await client.query(
+        `SELECT COUNT(*)::int AS count FROM trades WHERE user_id = $1`,
+        [userId]
+      );
 
-  try {
-    const result = await pool.query(
+      if (countResult.rows[0].count >= UNVERIFIED_TRADE_LIMIT) {
+        throw new ApiError(
+          403,
+          "Verify your email to log more trades",
+          "EMAIL_NOT_VERIFIED"
+        );
+      }
+    }
+
+    const result = await client.query(
       `INSERT INTO trades
         (user_id, pair, direction, entry_time, exit_time,
          entry_price, exit_price, stop_loss, take_profit,
@@ -76,18 +77,22 @@ export async function addTrade(userId, data) {
         strategy_id,
         followed_strategy,
         notes,
-      ],
+      ]
     );
 
-    // 4. One trade was created, so return the first (only) row
-    return withR(result.rows[0]);
+    await client.query("COMMIT");
 
+    return withR(result.rows[0]);
   } catch (err) {
+    await client.query("ROLLBACK");
+
     // 23503 = foreign key violation: pair doesn't exist, or strategy isn't yours
     if (err.code === "23503") {
       throw new ApiError(400, "Invalid pair or strategy");
     }
     throw err;
+  } finally {
+    client.release();
   }
 };
 
@@ -119,7 +124,7 @@ export async function getTrade(userId, filters) {
   );
 
   return result.rows.map(withR);
-}
+};
 
 export async function getTradedPairs(userId) {
   const result = await pool.query(
@@ -153,7 +158,7 @@ export async function deleteTrade(userId, tradeId) {
   }
 
   return id;
-}
+};
 
 export async function updateTrade(userId, tradeId, data) {
   const {
@@ -277,4 +282,4 @@ export async function removeScreenshot(userId, tradeId) {
   }
 
   return withR(resultTwo.rows[0]);
-}
+};

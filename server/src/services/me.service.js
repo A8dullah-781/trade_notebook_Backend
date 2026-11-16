@@ -9,6 +9,7 @@ import {
 import {ApiError} from "../utils/ApiError.js";
 import {ApiResponse} from "../utils/ApiResponse.js";
 import { uploadImage, deleteImage } from "./image.service.js";
+import jwt from 'jsonwebtoken'
 
 export async function getMe(userId) {
   const result = await pool.query(
@@ -56,10 +57,21 @@ export async function changePassword(userId, currentPassword, newPassword) {
 
   const newHash = await bcrypt.hash(newPassword, 10);
 
-  await pool.query(
-    `UPDATE users SET password_hash = $1 WHERE id = $2`,
+  const updated = await pool.query(
+    `UPDATE users
+     SET password_hash = $1, token_version = token_version + 1
+     WHERE id = $2
+     RETURNING token_version`,
     [newHash, userId]
   );
+
+  const token = jwt.sign(
+    { id: userId, tv: updated.rows[0].token_version },
+    process.env.JWT_SECRET,
+    { expiresIn: "7d" }
+  );
+
+  return { token };
 }
 
 export async function forgotPassword(email) {
@@ -127,8 +139,10 @@ export async function resetPassword(token, newPassword) {
       throw new ApiError(400, "This link was already used");
     }
 
-    await client.query(
-      `UPDATE users SET password_hash = $1 WHERE id = $2`,
+        await client.query(
+      `UPDATE users
+       SET password_hash = $1, token_version = token_version + 1
+       WHERE id = $2`,
       [passwordHash, tokenRow.user_id]
     );
 
@@ -244,4 +258,39 @@ export async function removeAvatar(userId) {
   }
 
   return result.rows[0];
+}
+
+export async function deleteAccount(userId, password) {
+  const userResult = await pool.query(
+    `SELECT password_hash, avatar_public_id FROM users WHERE id = $1`,
+    [userId],
+  );
+
+  const user = userResult.rows[0];
+
+  if (!user) {
+    throw new ApiError(404, "User not found");
+  }
+
+  const isMatch = await bcrypt.compare(password, user.password_hash);
+
+  if (!isMatch) {
+    throw new ApiError(400, "Current password is incorrect");
+  }
+
+  const shotsResult = await pool.query(
+    `SELECT screenshot_public_id FROM trades
+     WHERE user_id = $1 AND screenshot_public_id IS NOT NULL`,
+    [userId],
+  );
+
+  for (const row of shotsResult.rows) {
+    await deleteImage(row.screenshot_public_id);
+  }
+
+  if (user.avatar_public_id) {
+    await deleteImage(user.avatar_public_id);
+  }
+
+  await pool.query(`DELETE FROM users WHERE id = $1`, [userId]);
 }
