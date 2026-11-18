@@ -29,6 +29,21 @@ export function errorHandler(err, req, res, next) {
     });
   }
 
+  // body-parser errors (too large, bad JSON) carry their own type
+  if (err.type === "entity.too.large") {
+    return res.status(413).json({
+      success: false,
+      message: "Request body is too large",
+    });
+  }
+
+  if (err.type === "entity.parse.failed") {
+    return res.status(400).json({
+      success: false,
+      message: "Invalid JSON body",
+    });
+  }
+
   console.error(err);
 
   // agar humne is error ko throw nahi kiya hai to iska status code 500 or message "Something went wrong" send krdo

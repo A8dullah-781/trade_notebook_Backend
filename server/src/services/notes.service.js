@@ -36,13 +36,13 @@ export async function getNotes(userId, q, before) {
             n.should_do_next,
             COALESCE(t.total, 0) AS total
      FROM daily_notes n
-     LEFT JOIN (
-       SELECT to_char(exit_time AT TIME ZONE $2, 'YYYY-MM-DD') AS day,
-              SUM(pnl_amount) AS total
+     LEFT JOIN LATERAL (
+       SELECT SUM(pnl_amount) AS total
        FROM trades
        WHERE user_id = $1
-       GROUP BY day
-     ) t ON t.day = to_char(n.note_date, 'YYYY-MM-DD')
+         AND exit_time >= (n.note_date::timestamp AT TIME ZONE $2)
+         AND exit_time < ((n.note_date + 1)::timestamp AT TIME ZONE $2)
+     ) t ON true
      WHERE n.user_id = $1
        AND ($3::text = ''
             OR n.did_today ILIKE '%' || $3::text || '%'

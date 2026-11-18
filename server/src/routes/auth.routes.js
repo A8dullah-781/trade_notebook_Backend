@@ -8,6 +8,7 @@ import {
   forgotLimiter,
   resendLimiter,
   signupLimiter,
+  googleLimiter,
 } from "../middleware/rateLimiter.js";
 
 const router = Router();
@@ -19,6 +20,6 @@ router.post("/verify", verifyEToken);
 router.post("/resend", resendLimiter, resendVEmail);
 router.post("/forgot", forgotLimiter, forgotPass);
 router.post("/reset", resetPass);
-router.post("/google", gLogin);
+router.post("/google", googleLimiter, gLogin);
 
 export default router;

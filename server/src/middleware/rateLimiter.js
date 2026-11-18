@@ -77,3 +77,14 @@ export const passwordLimiter = rateLimit({
     next(new ApiError(429, "Too many password attempts. Try again in 15 minutes."));
   },
 });
+
+export const googleLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  keyGenerator: (req) => ipKeyGenerator(req.ip),
+  handler: (req, res, next) => {
+    next(new ApiError(429, "Too many Google sign-in attempts. Try again in 15 minutes."));
+  },
+});
