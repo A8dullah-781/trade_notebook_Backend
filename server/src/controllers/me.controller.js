@@ -150,13 +150,20 @@ export const rAvatar = asyncHandler(async (req, res) => {
 });
 
 export const dAccount = asyncHandler(async (req, res) => {
-  const { password } = req.body;
+  const { password, idToken } = req.body;
 
-  if (typeof password !== "string" || password === "") {
-    throw new ApiError(400, "Password is required");
+  const hasPassword = typeof password === "string" && password !== "";
+  const hasIdToken = typeof idToken === "string" && idToken.trim() !== "";
+
+  if (!hasPassword && !hasIdToken) {
+    throw new ApiError(400, "Password or Google token is required");
   }
 
-  await deleteAccount(req.user.id, password);
+  await deleteAccount(
+    req.user.id,
+    hasPassword ? password : null,
+    hasIdToken ? idToken.trim() : null,
+  );
 
   return new ApiResponse(200, null, "Account deleted").send(res);
 });

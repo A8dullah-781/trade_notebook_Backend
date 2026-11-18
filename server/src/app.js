@@ -7,9 +7,10 @@ import pairsRoutes from './routes/pairs.routes.js'
 import tradesRoute from './routes/trades.routes.js'
 import dashboardRoutes from './routes/dashboard.routes.js'
 import notesRoutes from './routes/notes.routes.js'
+import cors from 'cors'
 
 const app = express()
-
+app.use(cors({ origin: "http://localhost:5173" }));
 app.use(express.json());
 app.use('/auth', authRoutes)  
 app.use('/me', meRoutes)

@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { signup, login } from "../controllers/auth.controller.js";
+import { signup, login, gLogin } from "../controllers/auth.controller.js";
 import { verifyEToken } from "../controllers/token.controller.js";
 import { resendVEmail } from "../controllers/email.controller.js";
 import { forgotPass, resetPass } from "../controllers/me.controller.js";
@@ -19,5 +19,6 @@ router.post("/verify", verifyEToken);
 router.post("/resend", resendLimiter, resendVEmail);
 router.post("/forgot", forgotLimiter, forgotPass);
 router.post("/reset", resetPass);
+router.post("/google", gLogin);
 
 export default router;

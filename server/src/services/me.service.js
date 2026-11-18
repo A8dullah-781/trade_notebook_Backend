@@ -10,6 +10,7 @@ import {ApiError} from "../utils/ApiError.js";
 import {ApiResponse} from "../utils/ApiResponse.js";
 import { uploadImage, deleteImage } from "./image.service.js";
 import jwt from 'jsonwebtoken'
+import { verifyGoogleToken } from "./auth.service.js";
 
 export async function getMe(userId) {
   const result = await pool.query(
@@ -47,6 +48,10 @@ export async function changePassword(userId, currentPassword, newPassword) {
 
   if (!user) {
     throw new ApiError(404, "User not found");
+  }
+
+    if (!user.password_hash) {
+    throw new ApiError(400, "This account uses Google sign-in");
   }
 
   const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
@@ -260,9 +265,9 @@ export async function removeAvatar(userId) {
   return result.rows[0];
 }
 
-export async function deleteAccount(userId, password) {
+export async function deleteAccount(userId, password, googleIdToken) {
   const userResult = await pool.query(
-    `SELECT password_hash, avatar_public_id FROM users WHERE id = $1`,
+    `SELECT password_hash, google_id, avatar_public_id FROM users WHERE id = $1`,
     [userId],
   );
 
@@ -272,10 +277,22 @@ export async function deleteAccount(userId, password) {
     throw new ApiError(404, "User not found");
   }
 
-  const isMatch = await bcrypt.compare(password, user.password_hash);
-
-  if (!isMatch) {
-    throw new ApiError(400, "Current password is incorrect");
+  if (user.password_hash) {
+    if (typeof password !== "string") {
+      throw new ApiError(400, "Password is required");
+    }
+    const isMatch = await bcrypt.compare(password, user.password_hash);
+    if (!isMatch) {
+      throw new ApiError(400, "Current password is incorrect");
+    }
+  } else {
+    if (typeof googleIdToken !== "string") {
+      throw new ApiError(400, "Google token is required");
+    }
+    const googleProfile = await verifyGoogleToken(googleIdToken);
+    if (googleProfile.sub !== user.google_id) {
+      throw new ApiError(401, "Google account does not match");
+    }
   }
 
   const shotsResult = await pool.query(

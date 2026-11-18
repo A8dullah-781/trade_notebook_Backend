@@ -18,7 +18,7 @@ export async function saveNote(userId, date, didToday, shouldDoNext) {
   return result.rows[0];
 }
 
-export async function getNotes(userId, q) {
+export async function getNotes(userId, q, before) {
   const userResult = await pool.query(
     `SELECT timezone FROM users WHERE id = $1`,
     [userId],
@@ -47,16 +47,25 @@ export async function getNotes(userId, q) {
        AND ($3::text = ''
             OR n.did_today ILIKE '%' || $3::text || '%'
             OR n.should_do_next ILIKE '%' || $3::text || '%')
-     ORDER BY n.note_date DESC`,
-    [userId, timezone, q],
+       AND ($4::date IS NULL OR n.note_date < $4::date)
+     ORDER BY n.note_date DESC
+     LIMIT 21`,
+    [userId, timezone, q, before],
   );
 
-  return result.rows.map((row) => ({
+  const hasMore = result.rows.length > 20;
+  const pageRows = result.rows.slice(0, 20);
+
+  const notes = pageRows.map((row) => ({
     date: row.date,
     didToday: row.did_today,
     shouldDoNext: row.should_do_next,
     pnl: fromCents(toCents(row.total)),
   }));
+
+  const nextBefore = hasMore ? notes[notes.length - 1].date : null;
+
+  return { notes, hasMore, nextBefore };
 }
 
 export async function deleteNote(userId, date){
@@ -69,4 +78,4 @@ export async function deleteNote(userId, date){
     throw new ApiError(404, 'Note not found')
    }
 
-}
+}    

@@ -1,8 +1,12 @@
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
-import { signupUser, loginUser } from "../services/auth.service.js";
-import {isValidTimezone} from '../services/timezone.service.js'
+import {
+  signupUser,
+  loginUser,
+  googleLogin,
+} from "../services/auth.service.js";
+import { isValidTimezone } from "../services/timezone.service.js";
 import { createEmailToken } from "../services/helper.service.js";
 import { sendVerificationEmail } from "../services/helper.service.js";
 import { isDisposableEmail } from "disposable-email-domains-js";
@@ -26,18 +30,16 @@ export const signup = asyncHandler(async (req, res) => {
   }
 
   // 4. Clean the email, then check its format
-const cleanEmail = email.trim().toLowerCase();
+  const cleanEmail = email.trim().toLowerCase();
 
-const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-if (!emailRegex.test(cleanEmail)) {
-  throw new ApiError(400, "Invalid email format.");
-}
+  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  if (!emailRegex.test(cleanEmail)) {
+    throw new ApiError(400, "Invalid email format.");
+  }
 
-if (isDisposableEmail(cleanEmail)) {
-  throw new ApiError(400, "Please use a real email address");
-}
-
-
+  if (isDisposableEmail(cleanEmail)) {
+    throw new ApiError(400, "Please use a real email address");
+  }
 
   let finalTimezone = "UTC";
 
@@ -53,10 +55,10 @@ if (isDisposableEmail(cleanEmail)) {
     name: name.trim(),
     email: cleanEmail,
     password,
-    timezone: finalTimezone
+    timezone: finalTimezone,
   });
 
-    try {
+  try {
     const rawToken = await createEmailToken(user.id, "verify");
     await sendVerificationEmail(user.email, rawToken);
   } catch (err) {
@@ -87,4 +89,25 @@ export const login = asyncHandler(async (req, res) => {
   });
 
   new ApiResponse(200, user, "Login ok").send(res);
+});
+
+export const gLogin = asyncHandler(async (req, res) => {
+  const { idToken, timezone } = req.body;
+
+  if (typeof idToken !== "string" || idToken.trim() === "") {
+    throw new ApiError(400, "Google token is required");
+  }
+
+  let finalTimezone = "UTC";
+
+  if (typeof timezone === "string" && timezone.trim() !== "") {
+    const valid = await isValidTimezone(timezone.trim());
+    if (valid) {
+      finalTimezone = timezone.trim();
+    }
+  }
+
+   const result = await googleLogin(idToken.trim(), finalTimezone);
+
+  return new ApiResponse(200, result, 'Google login ok' ).send(res);
 });

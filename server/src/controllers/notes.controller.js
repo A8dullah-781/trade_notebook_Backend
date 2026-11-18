@@ -32,9 +32,19 @@ export const sNote = asyncHandler(async (req, res) => {
   return new ApiResponse(200, note, "Note saved").send(res);
 });
 
-export const gNotes = asyncHandler(async (req, res) => { 
+export const gNotes = asyncHandler(async (req, res) => {
   const q = typeof req.query.q === "string" ? req.query.q.trim() : "";
-  const notes = await getNotes(req.user.id, q);
+
+  const before =
+    typeof req.query.before === "string" && req.query.before.trim() !== ""
+      ? req.query.before.trim()
+      : null;
+
+  if (before !== null && !/^\d{4}-\d{2}-\d{2}$/.test(before)) {
+    throw new ApiError(400, "Invalid before date");
+  }
+
+  const notes = await getNotes(req.user.id, q, before);
   return new ApiResponse(200, notes, "Notes fetched").send(res);
 });
 
