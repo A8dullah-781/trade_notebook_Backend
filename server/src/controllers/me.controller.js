@@ -14,6 +14,7 @@ import { ApiError } from "../utils/ApiError.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { isDisposableEmail } from "disposable-email-domains-js";
 import { updateAvatar } from "../services/me.service.js";
+import { isValidTimezone } from "../services/timezone.service.js";
 
 export const gMe = asyncHandler(async (req, res) => {
   const { id } = req.user;

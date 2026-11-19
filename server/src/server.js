@@ -1,9 +1,11 @@
 import "dotenv/config"
-//Imports run before the rest of your code. Load .env first (import "dotenv/config" as the first import), so every file after it can read the variables.
+import { checkEnv } from "./config/env.js";
 import app from "./app.js"
 
+checkEnv();
 const PORT = process.env.PORT || 5000
 
 app.listen(PORT, ()=>{
     console.log(`Bismillah, Server running on ${PORT}`)
 })
+

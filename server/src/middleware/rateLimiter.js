@@ -6,18 +6,19 @@ export const signupLimiter = rateLimit({
   limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === "test",
   keyGenerator: (req) => ipKeyGenerator(req.ip),
   handler: (req, res, next) => {
     next(new ApiError(429, "Too many sign-ups from this network. Try again in 1 hour."));
   },
 });
 
-
 export const loginLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
   limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === "test",
   keyGenerator: (req) => {
     const ip = ipKeyGenerator(req.ip);
     const email =
@@ -36,6 +37,7 @@ export const forgotLimiter = rateLimit({
   limit: 3,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === "test",
   keyGenerator: (req) => {
     const ip = ipKeyGenerator(req.ip);
     const email =
@@ -54,6 +56,7 @@ export const resendLimiter = rateLimit({
   limit: 3,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === "test",
   keyGenerator: (req) => {
     const ip = ipKeyGenerator(req.ip);
     const email =
@@ -72,6 +75,7 @@ export const passwordLimiter = rateLimit({
   limit: 5,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === "test",
   keyGenerator: (req) => `user:${req.user.id}`,
   handler: (req, res, next) => {
     next(new ApiError(429, "Too many password attempts. Try again in 15 minutes."));
@@ -83,6 +87,7 @@ export const googleLimiter = rateLimit({
   limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
+  skip: () => process.env.NODE_ENV === "test",
   keyGenerator: (req) => ipKeyGenerator(req.ip),
   handler: (req, res, next) => {
     next(new ApiError(429, "Too many Google sign-in attempts. Try again in 15 minutes."));

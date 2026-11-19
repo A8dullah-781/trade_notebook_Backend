@@ -104,7 +104,6 @@ export function getAverageR(trades) {
   return Math.round((sumR / count) * 100) / 100;
 }
 
-// add to src/utils/dashboardMath.js
 export function getDisciplineStats(rows) {
   let followedTrades = 0;
   let skippedTrades = 0;
