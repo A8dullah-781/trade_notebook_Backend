@@ -30,9 +30,9 @@ export const uMe = asyncHandler(async (req, res) => {
   if (
     typeof name !== "string" ||
     name.trim() === "" ||
-    name.trim().length > 30
+    name.trim().length > 50
   ) {
-    throw new ApiError(400, "Name is required, max 30 characters");
+    throw new ApiError(400, "Name is required, max 50 characters");
   }
 
   let finalTimezone = "UTC";

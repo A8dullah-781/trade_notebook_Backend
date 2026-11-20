@@ -115,7 +115,7 @@ export async function getTrade(userId, filters) {
      JOIN strategies s ON s.id = t.strategy_id
      WHERE t.user_id = $1
        AND ($2::timestamptz IS NULL OR t.exit_time >= $2)
-       AND ($3::timestamptz IS NULL OR t.exit_time <= $3)
+       AND ($3::timestamptz IS NULL OR t.exit_time < $3)
        AND ($4::text IS NULL OR t.pair = $4)
      ORDER BY t.exit_time DESC, t.id DESC
      LIMIT $5 OFFSET $6`,
@@ -249,7 +249,11 @@ export async function updateScreenshot(userId, tradeId, buffer) {
     [url, publicId, tradeId, userId],
   );
 
-  await deleteImage(oldPublicId);
+    try {
+    await deleteImage(oldPublicId);
+  } catch (err) {
+    console.error(`Could not delete Cloudinary image ${oldPublicId}:`, err);
+  }
 
   return withR(result.rows[0]);
 };

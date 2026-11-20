@@ -176,6 +176,10 @@ export async function changeTheEmail(userId, newEmail, currentPassword) {
     throw new ApiError(403, "Verify your current email first");
   }
 
+    if (!user.password_hash) {
+    throw new ApiError(400, "This account uses Google sign-in");
+  }
+  
   const isMatch = await bcrypt.compare(currentPassword, user.password_hash);
 
   if (!isMatch) {
