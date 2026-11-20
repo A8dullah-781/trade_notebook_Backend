@@ -1,25 +1,33 @@
-import { getStrategies } from "../services/strategies.service.js";
-import { createStrategies } from "../services/strategies.service.js";
+import { getStrategies, createStrategies, deleteStrategy } from "../services/strategies.service.js";
 import { asyncHandler } from "../utils/asyncHandler.js";
 import { ApiResponse } from "../utils/ApiResponse.js";
 import { ApiError } from "../utils/ApiError.js";
 
-export const strategies = asyncHandler(async (req, res)=>{
-    const {id} = req.user
-    const result = await getStrategies(id)
-    
-    new ApiResponse(200, result, "Strategies fetched").send(res)
-})
+export const strategies = asyncHandler(async (req, res) => {
+  const { id } = req.user;
+  const result = await getStrategies(id);
 
-export const cStrategies = asyncHandler(async (req, res)=>{
-     const {id} = req.user
-     const {name} = req.body
+  new ApiResponse(200, result, "Strategies fetched").send(res);
+});
 
-     if(!name?.trim() || name.trim().length > 50){
-        throw new ApiError(400, 'Enter a valid name')
-     }
+export const cStrategies = asyncHandler(async (req, res) => {
+  const { id } = req.user;
+  const { name } = req.body;
 
-     const result = await createStrategies(id, name.trim())
+  if (!name?.trim() || name.trim().length > 50) {
+    throw new ApiError(400, "Enter a valid name");
+  }
 
-     new ApiResponse(201, result, 'Strategy Created').send(res)
-})
+  const result = await createStrategies(id, name.trim());
+
+  new ApiResponse(201, result, "Strategy Created").send(res);
+});
+
+export const dStrategy = asyncHandler(async (req, res) => {
+  const strategyId = Number(req.params.id);
+  if (!Number.isInteger(strategyId)) throw new ApiError(400, "Invalid strategy id");
+
+  await deleteStrategy(req.user.id, strategyId);
+
+  new ApiResponse(200, null, "Strategy deleted").send(res);
+});
