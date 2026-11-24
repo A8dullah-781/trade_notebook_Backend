@@ -14,7 +14,7 @@ import { verifyGoogleToken } from "./auth.service.js";
 
 export async function getMe(userId) {
   const result = await pool.query(
-    `SELECT id, name, email, timezone, email_verified FROM users WHERE id = $1`,
+       `SELECT id, name, email, timezone, email_verified, avatar_url FROM users WHERE id = $1`,
     [userId]
   );
 
