@@ -2,7 +2,17 @@
 
 A REST API for a trading journal. A trader logs the trades they took on their broker, and the API does the maths: profit or loss, risk:reward, win days, profit factor, drawdown and a discipline score. The trader also gets a calendar of green and red days and a daily notes page.
 
-This README explains what the backend does, how it is built, and how to run it. It is written so that an entry-level or mid-level developer can read it top to bottom and understand the whole project.
+This README explains what the backend does, how it is built, how to run it, and how it is deployed. It is written so that an entry-level or mid-level developer can read it top to bottom and understand the whole project.
+
+**Live version (V1)**
+
+| Part | Address | Hosted on |
+|---|---|---|
+| Frontend | https://trade--notebook.vercel.app | Vercel |
+| Backend API | https://trade-notebook-backend.vercel.app | Vercel (Hobby plan), Singapore |
+| Database | not public | Neon (free plan), Singapore |
+
+Check the API with `GET https://trade-notebook-backend.vercel.app/health`, which returns `{ "status": "ok" }`. Section 21 explains the live setup and section 22 lists its known limits.
 
 ---
 
@@ -28,7 +38,9 @@ This README explains what the backend does, how it is built, and how to run it. 
 18. [Logging](#18-logging)
 19. [Testing](#19-testing)
 20. [Key design decisions](#20-key-design-decisions)
-21. [Good to know](#21-good-to-know)
+21. [Deployment (live setup)](#21-deployment-live-setup)
+22. [Known limits](#22-known-limits)
+23. [Good to know](#23-good-to-know)
 
 ---
 
@@ -65,6 +77,8 @@ The numbers are never typed in by the user. The server works them out from the s
 | Logging | pino and pino-http |
 | Testing | Jest, Supertest, cross-env |
 | Dev tool | nodemon |
+| Hosting (backend and frontend) | Vercel |
+| Hosted database | Neon (PostgreSQL) |
 
 ---
 
@@ -103,8 +117,7 @@ Controller names are short forms of the service names (`getNotes` is `gNotes`, `
 ## 4. Project structure
 
 ```
-trade_notebook/
-├─ client/                    React test client (Vite, only a Google sign-in test page)
+trade_notebook_Backend/         (the frontend is a separate repository, trade_notebook_Frontend)
 └─ server/
    ├─ package.json
    ├─ .env                    your real secrets (never committed)
@@ -125,7 +138,7 @@ trade_notebook/
    │  │  ├─ auth.js           checks the JWT on private routes
    │  │  ├─ errorHandler.js   turns any error into JSON
    │  │  ├─ rateLimiter.js    limits for login, signup, forgot, resend, password, Google
-   │  │  └─ upload.js         multer (memory storage, 5 MB, PNG or JPG)
+   │  │  └─ upload.js         multer (memory storage, 4 MB, PNG or JPG)
    │  ├─ utils/
    │  │  ├─ ApiError.js       an error with a status code
    │  │  ├─ ApiResponse.js    one shape for every success reply
@@ -175,8 +188,8 @@ Files by feature:
 1. Clone and install:
 
 ```bash
-git clone https://github.com/A8dullah-781/trade_notebook.git
-cd trade_notebook/server
+git clone https://github.com/A8dullah-781/trade_notebook_Backend.git
+cd trade_notebook_Backend/server
 npm install
 ```
 
@@ -217,9 +230,9 @@ Note: nodemon does not watch `.env`. After you change `.env`, stop the server an
 
 | Variable | Needed | What it is |
 |---|---|---|
-| `PORT` | no | Port number. Default is 5000 |
+| `PORT` | no | Port number for running locally. Default is 5000 |
 | `DATABASE_URL` | yes | PostgreSQL connection string |
-| `DB_SSL` | no | Set to `true` for a hosted database that needs SSL |
+| `DB_SSL` | no | Set to `true` for a hosted database that needs SSL (Neon needs it) |
 | `JWT_SECRET` | yes | Long random text used to sign login tokens |
 | `CLIENT_URL` | yes | The website address allowed by CORS, also used in email links |
 | `CLOUDINARY_CLOUD_NAME` | yes | Cloudinary account name |
@@ -228,7 +241,7 @@ Note: nodemon does not watch `.env`. After you change `.env`, stop the server an
 | `RESEND_API_KEY` | yes | Resend key for sending emails |
 | `GOOGLE_CLIENT_ID` | yes | Google OAuth client ID |
 | `LOG_LEVEL` | no | `info` by default. `silent` turns logging off |
-| `NODE_ENV` | no | `development`, `production`, or `test` (Jest sets `test` by itself) |
+| `NODE_ENV` | no | `development` locally, `production` on the live server, `test` in Jest (Jest sets it by itself) |
 
 At startup `checkEnv()` in `src/config/env.js` checks the required variables. If one is missing, the server stops with a clear message such as `Missing env variables: JWT_SECRET`, instead of failing later on the first request.
 
@@ -426,7 +439,7 @@ Base URL: `http://localhost:5000`. "Auth" means the `Authorization: Bearer <toke
 
 | Method | Path | Body | What it does |
 |---|---|---|---|
-| GET | `/me` | none | Profile: id, name, email, timezone, email_verified |
+| GET | `/me` | none | Profile: id, name, email, timezone, email_verified, avatar_url |
 | PUT | `/me` | `name`, `timezone` | Update name (max 50) and timezone |
 | PUT | `/me/password` | `currentPassword`, `newPassword` | Change password. Returns a fresh token. Rate limited |
 | PUT | `/me/email` | `newEmail`, `currentPassword` | Send a confirm link to the new email. Rate limited |
@@ -654,7 +667,7 @@ The client calls `GET /trades` with `from` set to the start of the day and `to` 
 | Trade screenshot | `screenshot` | `trade-notebook` | Uploaded in a second step, after the trade is saved |
 | Avatar | `avatar` | `trade-notebook/avatars` | Resized to 256x256, cropped on the face |
 
-- Only PNG or JPG, up to 5 MB. Files are kept in memory and sent to Cloudinary. Nothing is saved on the server disk.
+- Only PNG or JPG, up to 4 MB. The live host limits the size of a request, so the limit is 4 MB. Files are kept in memory and sent to Cloudinary. Nothing is saved on the server disk.
 - The database stores the image URL and its `public_id`. The `public_id` is used to delete the image when a trade is deleted, a screenshot is replaced or removed, an avatar is replaced or removed, or an account is deleted.
 
 ---
@@ -669,6 +682,8 @@ The client calls `GET /trades` with `from` set to the start of the day and `to` 
 
 Links point to `CLIENT_URL` (`/verify?token=...` and `/reset?token=...`). Email links are single use, and only a hash is stored in the database.
 
+In the live V1 setup there is no verified sending domain, so Resend only delivers to the owner's own address. Real users therefore sign in with Google, which needs no email. See the known limits section.
+
 ---
 
 ## 16. Security
@@ -679,11 +694,11 @@ Links point to `CLIENT_URL` (`/verify?token=...` and `/reset?token=...`). Email 
 | Login tokens | JWT with a 7-day expiry, plus a `token_version` check on every request |
 | Email links | Random, single use, stored only as SHA-256 hashes |
 | Data separation | Every query filters by the user's `id` from the token |
-| Rate limits | Signup, login, forgot, resend, password and email changes, account delete, Google sign-in |
+| Rate limits | Signup, login, forgot, resend, password and email changes, account delete, Google sign-in. The counters live in memory, one set for each running instance |
 | Headers | `helmet` |
 | CORS | Only `CLIENT_URL` is allowed |
 | Body size | JSON bodies are limited to 10 KB. Too large gives 413. Bad JSON gives 400 |
-| Uploads | PNG or JPG only, 5 MB maximum |
+| Uploads | PNG or JPG only, 4 MB maximum |
 | Account discovery | Forgot and resend always give the same reply |
 | Disposable emails | Blocked at signup and when changing email |
 | Money | Exact decimals, never float |
@@ -710,7 +725,7 @@ Run it once with:
 node src/jobs/cleanup.js
 ```
 
-It is meant to be run daily by a scheduler such as cron.
+It is meant to be run daily by a scheduler such as cron. In the live V1 setup it is **not scheduled yet**. The code stays in the repository and can be scheduled later.
 
 ---
 
@@ -814,10 +829,97 @@ The "Verification email failed: API key is invalid" lines in the test output are
 
 ---
 
-## 21. Good to know
+## 21. Deployment (live setup)
+
+V1 runs for about 15 to 20 friends, at a cost of $0 and with no credit card.
+
+### The parts
+
+| Part | Where | State |
+|---|---|---|
+| Backend | Vercel Hobby, `trade-notebook-backend.vercel.app`, Singapore, project root directory `server` | live |
+| Database | Neon free plan, Singapore, 13 migrations applied | live |
+| Frontend | Vercel, `trade--notebook.vercel.app`, with a single-page-app rewrite, tab title and icon | live |
+| Google sign-in | The frontend address is added as an authorized origin in Google Cloud Console | works |
+| CORS | `CLIENT_URL` is the exact frontend address | works |
+
+### How the pieces connect
+
+```
+Browser  ->  Frontend (Vercel)  ->  Backend API (Vercel)  ->  Neon PostgreSQL
+                                          |
+                                          +->  Cloudinary (images)
+                                          +->  Google (sign-in check)
+                                          +->  Resend (emails)
+```
+
+### Production settings
+
+The variables from section 6 are set in the Vercel project settings of the backend. These are the ones that differ from local development:
+
+| Variable | Live value |
+|---|---|
+| `DATABASE_URL` | The Neon direct connection string |
+| `DB_SSL` | `true` |
+| `NODE_ENV` | `production` |
+| `JWT_SECRET` | A separate long random secret, not the local one |
+| `CLIENT_URL` | The exact frontend address, with no trailing slash |
+
+### Putting the tables in the Neon database
+
+The migrations are run once from a local terminal, against the hosted database:
+
+1. In the terminal, set `DATABASE_URL` to the Neon string and `DB_SSL` to `true` for that terminal only.
+2. Run `npm run migrate`. You should see `applied 001_users.sql` up to `013`, then `migrations done`.
+3. Close that terminal, or clear the two variables, so they do not leak into other commands.
+4. In Neon, check that there are 7 tables, 13 rows in `schema_migrations`, and about 516 rows in `pairs`.
+
+A shell variable wins over the `.env` file, because dotenv never overwrites a variable that already exists.
+
+### What was tested live
+
+Health, signup, login and logout, trades, screenshot upload to Cloudinary, pairs search, strategies, daily notes, avatar upload, dashboard summary, calendar, Google sign-in, and login from the real frontend.
+
+### Speed
+
+| Request | Time |
+|---|---|
+| First request after being idle | about 2 seconds |
+| Later requests | about 255 ms |
+
+No uptime monitor is needed.
+
+### Choices made
+
+| Topic | Choice |
+|---|---|
+| Hosting | Vercel and Neon, $0, no card. Render, Koyeb and Back4app were considered and not used. Render's free database expires after 30 days |
+| Email | No domain, so friends use "Continue with Google". Google users are saved as verified |
+| Cleanup job | Skipped for now. The code stays in the repository |
+| Uptime monitor | Not needed |
+| Small leftovers | Skipped for V1 |
+
+---
+
+## 22. Known limits
+
+These are the honest limits of the live V1 setup.
+
+| Limit | What it means |
+|---|---|
+| Email and password users cannot verify or reset a password | Resend has no verified domain, so no email reaches them. They are capped at 20 trades, so friends should use "Continue with Google" |
+| CORS allows one origin | Vercel preview addresses will not work with the API |
+| Rate limiters are in memory per instance | On Vercel there can be several instances, so the limits are less strict than the numbers in section 10 |
+| Vercel Hobby plan | It is for personal, non-commercial use. A friends test is fine, but this plan must not be used for a paid product |
+| Cleanup job is not scheduled | Unused unverified accounts stay until it is scheduled |
+| No logout endpoint | The browser deletes the token. Tokens expire after 7 days |
+
+---
+
+## 23. Good to know
 
 - There is no logout endpoint. The browser deletes the token, and tokens expire after 7 days.
 - Emails are sent from the Resend test sender (`onboarding@resend.dev`). Until a domain is verified in Resend, it only delivers to the Resend account owner's address.
 - A Google-only user has no password. Password login, change password and change email do not work for them.
 - Only database values should go into `toCents`, because it expects strings like `"88.00"`.
-- The `client/` folder is only a small Vite test page for Google sign-in. The real front end is a separate React app.
+- The frontend is a separate React (Vite) app in its own repository, `trade_notebook_Frontend`, deployed on Vercel.
